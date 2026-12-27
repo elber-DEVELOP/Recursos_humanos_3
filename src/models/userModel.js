@@ -65,6 +65,14 @@ class UserModel {
     return result.rows[0];
   }
 
+  static async findPasswordById(id) {
+    const result = await pool.query(
+      'SELECT password FROM funcionarios WHERE id = $1',
+      [id]
+    );
+    return result.rows[0];
+  }
+
   // Listar todos los usuarios
   static async findAll() {
     const query = `
@@ -138,6 +146,15 @@ class UserModel {
   // Verificar contraseña
   static async verifyPassword(plainPassword, hashedPassword) {
     return await bcrypt.compare(plainPassword, hashedPassword);
+  }
+
+  static async updatePassword(id, password) {
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const result = await pool.query(
+      'UPDATE funcionarios SET password = $1 WHERE id = $2 RETURNING id',
+      [hashedPassword, id]
+    );
+    return result.rows[0];
   }
 }
 

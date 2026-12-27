@@ -36,9 +36,10 @@ if %errorlevel% neq 0 (
 echo.
 
 echo [4/5] Poblando base de datos con datos iniciales...
+echo Asegurate de definir SEED_ADMIN_PASSWORD y SEED_DOCENTE_PASSWORD en .env
 node src/database/seeds/seedData.js
 if %errorlevel% neq 0 (
-    echo ERROR: Fallo al poblar la base de datos
+    echo ERROR: Fallo al poblar la base de datos. Revisa las variables SEED_* y las tablas base.
     pause
     exit /b 1
 )
@@ -51,11 +52,11 @@ echo.
 echo Credenciales de acceso:
 echo   Administrador:
 echo     Email: admin@recursoshumanos.com
-echo     Password: admin123
 echo.
 echo   Docente:
 echo     Email: docente@recursoshumanos.com
-echo     Password: docente123
+echo.
+echo Usa las contrasenas configuradas en SEED_ADMIN_PASSWORD y SEED_DOCENTE_PASSWORD.
 echo.
 echo Para iniciar el servidor ejecuta:
 echo   npm start

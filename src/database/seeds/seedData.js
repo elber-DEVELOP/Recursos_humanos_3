@@ -5,8 +5,14 @@ const seedDatabase = async () => {
   console.log('🌱 Iniciando población de datos...');
 
   try {
-    // Crear usuario administrador por defecto
-    const adminPassword = await bcrypt.hash('admin123', 10);
+    const adminPasswordInput = process.env.SEED_ADMIN_PASSWORD;
+    const docentePasswordInput = process.env.SEED_DOCENTE_PASSWORD;
+
+    if (!adminPasswordInput || !docentePasswordInput) {
+      throw new Error('Define SEED_ADMIN_PASSWORD y SEED_DOCENTE_PASSWORD antes de ejecutar el seed');
+    }
+
+    const adminPassword = await bcrypt.hash(adminPasswordInput, 10);
     await pool.query(`
       INSERT INTO funcionarios 
       (tipo_documento_id, numero_documento, nombres, apellidos, estado_civil_id, 
@@ -14,12 +20,12 @@ const seedDatabase = async () => {
       VALUES 
       (1, '1000000001', 'Admin', 'Sistema', 1, 'M', 'Calle Principal 123', '3000000001', 
        'admin@recursoshumanos.com', '1990-01-01', $1, 'administrador')
-      ON CONFLICT (tipo_documento_id, numero_documento) DO NOTHING
+      ON CONFLICT (tipo_documento_id, numero_documento)
+       DO UPDATE SET email = EXCLUDED.email, password = EXCLUDED.password, rol = EXCLUDED.rol
     `, [adminPassword]);
     console.log('✅ Usuario administrador creado');
 
-    // Crear usuario docente por defecto
-    const docentePassword = await bcrypt.hash('docente123', 10);
+    const docentePassword = await bcrypt.hash(docentePasswordInput, 10);
     await pool.query(`
       INSERT INTO funcionarios 
       (tipo_documento_id, numero_documento, nombres, apellidos, estado_civil_id, 
@@ -27,7 +33,8 @@ const seedDatabase = async () => {
       VALUES 
       (1, '1000000002', 'Juan', 'Pérez Docente', 1, 'M', 'Carrera 45 #67-89', '3000000002', 
        'docente@recursoshumanos.com', '1985-06-15', $1, 'docente')
-      ON CONFLICT (tipo_documento_id, numero_documento) DO NOTHING
+      ON CONFLICT (tipo_documento_id, numero_documento)
+       DO UPDATE SET email = EXCLUDED.email, password = EXCLUDED.password, rol = EXCLUDED.rol
     `, [docentePassword]);
     console.log('✅ Usuario docente creado');
 
@@ -95,10 +102,9 @@ const seedDatabase = async () => {
     console.log('\n📝 Credenciales de acceso:');
     console.log('   Administrador:');
     console.log('     Email: admin@recursoshumanos.com');
-    console.log('     Password: admin123');
     console.log('   Docente:');
     console.log('     Email: docente@recursoshumanos.com');
-    console.log('     Password: docente123\n');
+    console.log('     Passwords: las definidas en SEED_ADMIN_PASSWORD y SEED_DOCENTE_PASSWORD\n');
 
     process.exit(0);
   } catch (error) {

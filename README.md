@@ -7,10 +7,12 @@ API REST desarrollada con Node.js, Express y PostgreSQL que implementa autentica
 - ✅ Autenticación de usuarios con JWT (JSON Web Token)
 - ✅ Autorización basada en roles (Administrador y Docente)
 - ✅ Contraseñas encriptadas con bcrypt
+- ✅ Cambio de contraseña desde la interfaz, validando la contraseña actual
 - ✅ CRUD completo de usuarios, inventarios, estados, marcas y tipos de equipos
 - ✅ Validación de permisos por endpoint
 - ✅ Manejo centralizado de errores
 - ✅ Conexión a PostgreSQL
+- ✅ Interfaz web para consultar y administrar el inventario
 
 ## 🔐 Roles y Permisos
 
@@ -38,7 +40,7 @@ API REST desarrollada con Node.js, Express y PostgreSQL que implementa autentica
 
 ### Prerrequisitos
 
-- Node.js (v14 o superior)
+- Node.js (v20 o superior)
 - PostgreSQL (v12 o superior)
 - npm o yarn
 
@@ -63,24 +65,30 @@ Copiar el archivo `.env.example` a `.env` y configurar las variables:
 copy .env.example .env
 ```
 
-Editar el archivo `.env` con tus credenciales de PostgreSQL:
+Editar `.env`. Para PostgreSQL local puedes usar `DB_*`; para un proveedor administrado, configura `DATABASE_URL` (si existe, tiene prioridad sobre `DB_*`):
 
 ```env
+DATABASE_URL=
 DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=Recursos_humanos
 DB_USER=postgres
 DB_PASSWORD=tu_password
+DB_SSL=false
 
-JWT_SECRET=tu_clave_secreta_muy_segura
+JWT_SECRET=una_clave_aleatoria_secreta_de_al_menos_32_caracteres
 JWT_EXPIRES_IN=24h
+
+# Solo para pruebas locales; reemplazar por secretos fuertes en produccion
+SEED_ADMIN_PASSWORD=ADMIN
+SEED_DOCENTE_PASSWORD=DOCENTE
 
 PORT=3000
 ```
 
 4. **Ejecutar migraciones**
 
-Este comando creará las tablas necesarias y agregará los campos requeridos:
+Configura primero la conexión a la base de datos. Las migraciones crean las tablas de inventario y agregan `password` y `rol` a `funcionarios`, pero **no crean el esquema base de Recursos Humanos**. La base debe tener `funcionarios` y sus tablas/catálogos requeridos.
 
 ```bash
 npm run migrate
@@ -88,7 +96,7 @@ npm run migrate
 
 5. **Poblar la base de datos (opcional)**
 
-Esto creará usuarios de prueba y datos iniciales:
+Esto crea datos de ejemplo. Para pruebas locales, usa `ADMIN` para el administrador y `DOCENTE` para el docente, tal como aparece en `.env.example`. **No uses esas contraseñas en Vercel ni en producción**: configura valores fuertes y únicos en las variables de entorno. Cada ejecución del seed vuelve a establecer las contraseñas de esas cuentas según `SEED_ADMIN_PASSWORD` y `SEED_DOCENTE_PASSWORD`; ejecuta el seed solo cuando quieras aplicar esos valores. Requiere que existan las tablas y registros de referencia que usa `funcionarios`.
 
 ```bash
 node src/database/seeds/seedData.js
@@ -108,6 +116,24 @@ npm run dev
 
 El servidor estará disponible en: `http://localhost:3000`
 
+La interfaz web se abre en esa misma dirección. Inicia sesión con un usuario existente en la base de datos. Desde **Cambiar contraseña**, cada usuario puede actualizar su propia contraseña. Los administradores pueden gestionar usuarios, equipos y catálogos; los docentes tienen acceso de solo lectura al inventario.
+
+### Despliegue en Vercel
+
+`vercel.json` selecciona Express y Vercel ejecuta la aplicación exportada desde `src/index.js`; no se requiere un comando de build.
+
+1. Importa el repositorio en Vercel con el directorio raíz del proyecto.
+2. Configura las variables de entorno en Vercel para los entornos que usarás:
+   - `DATABASE_URL`: URL de una base PostgreSQL administrada y accesible desde Vercel.
+   - `JWT_SECRET`: secreto aleatorio privado de al menos 32 caracteres.
+   - `JWT_EXPIRES_IN`: opcional; por defecto `24h`.
+   - `DB_SSL=true`: solo si el proveedor requiere TLS y su certificado es válido.
+   - `DB_POOL_MAX=1`: límite recomendado para la conexión de cada instancia serverless.
+3. Antes de probar login y endpoints que consultan datos, ejecuta `npm run migrate` y, si necesitas las cuentas/datos iniciales, el seed contra **esa misma base de datos**. En Vercel, configura `SEED_ADMIN_PASSWORD` y `SEED_DOCENTE_PASSWORD` con contraseñas fuertes antes de ejecutar el seed; no uses las contraseñas locales de ejemplo.
+4. Despliega. La ruta `/` muestra el inicio de sesión de la interfaz; las rutas de la API permanecen bajo `/api/...`.
+
+Las migraciones no se ejecutan automáticamente durante las solicitudes serverless. No despliegues hasta que el esquema base y los datos requeridos estén creados.
+
 ## 📚 Endpoints de la API
 
 ### 🔓 Autenticación (Público)
@@ -119,7 +145,7 @@ Autenticar usuario y obtener token JWT
 ```json
 {
   "email": "admin@recursoshumanos.com",
-  "password": "admin123"
+  "password": "TU_CONTRASENA_CONFIGURADA"
 }
 ```
 
@@ -147,6 +173,19 @@ Obtener perfil del usuario autenticado
 **Headers:**
 ```
 Authorization: Bearer <token>
+```
+
+#### PUT `/api/auth/password`
+Cambiar la contraseña de la cuenta autenticada. Requiere la contraseña actual y una nueva contraseña de al menos 8 caracteres.
+
+**Headers:** `Authorization: Bearer <token>`
+
+**Body:**
+```json
+{
+  "currentPassword": "contrasena_actual",
+  "newPassword": "nueva_contrasena_segura"
+}
 ```
 
 ---
@@ -304,7 +343,7 @@ Eliminar tipo de equipo
 ```bash
 curl -X POST http://localhost:3000/api/auth/login ^
   -H "Content-Type: application/json" ^
-  -d "{\"email\":\"admin@recursoshumanos.com\",\"password\":\"admin123\"}"
+  -d "{\"email\":\"admin@recursoshumanos.com\",\"password\":\"TU_CONTRASENA_CONFIGURADA\"}"
 ```
 
 ### 2. Listar inventarios (con token)
@@ -325,13 +364,17 @@ curl -X POST http://localhost:3000/api/marcas ^
 ```bash
 curl -X POST http://localhost:3000/api/auth/login ^
   -H "Content-Type: application/json" ^
-  -d "{\"email\":\"docente@recursoshumanos.com\",\"password\":\"docente123\"}"
+  -d "{\"email\":\"docente@recursoshumanos.com\",\"password\":\"TU_CONTRASENA_CONFIGURADA\"}"
 ```
 
 ## 📁 Estructura del Proyecto
 
 ```
 Recursos_humanos_3/
+├── public/
+│   ├── index.html              # Interfaz web
+│   ├── styles.css              # Estilos adaptables
+│   └── app.js                  # Login y operaciones de la interfaz
 ├── src/
 │   ├── config/
 │   │   ├── database.js          # Configuración de PostgreSQL
@@ -382,23 +425,23 @@ Recursos_humanos_3/
 - Headers de autorización obligatorios para rutas protegidas
 - Manejo seguro de errores sin exponer información sensible
 
-## 👨‍💻 Credenciales de Prueba
+## 👨‍💻 Usuarios de Prueba
 
-Después de ejecutar el seed:
+Después de ejecutar el seed con contraseñas establecidas en el entorno:
 
 **Administrador:**
 - Email: `admin@recursoshumanos.com`
-- Password: `admin123`
+- Password: valor configurado en `SEED_ADMIN_PASSWORD`
 
 **Docente:**
 - Email: `docente@recursoshumanos.com`
-- Password: `docente123`
+- Password: valor configurado en `SEED_DOCENTE_PASSWORD`
 
 ## 📝 Notas Importantes
 
-1. **Cambiar JWT_SECRET en producción**: El secreto JWT debe ser único y seguro
+1. **JWT_SECRET**: Configurar un secreto aleatorio, privado y distinto por entorno
 2. **HTTPS en producción**: Usar siempre HTTPS para proteger los tokens
-3. **Base de datos existente**: El proyecto está diseñado para trabajar con la base de datos `Recursos_humanos` existente
+3. **Base de datos existente**: El proyecto requiere el esquema base de Recursos Humanos; las migraciones incluidas no crean las tablas base ni sus catálogos
 4. **Migraciones no destructivas**: Las migraciones solo agregan columnas si no existen
 
 ## 🐛 Solución de Problemas

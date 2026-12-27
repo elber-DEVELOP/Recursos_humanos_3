@@ -89,6 +89,57 @@ class AuthController {
       next(error);
     }
   }
+
+  static async changePassword(req, res, next) {
+    try {
+      const { currentPassword, newPassword } = req.body;
+
+      if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || !currentPassword || !newPassword) {
+        return res.status(400).json({
+          success: false,
+          message: 'La contraseña actual y la nueva contraseña son requeridas'
+        });
+      }
+
+      if (newPassword.length < 8) {
+        return res.status(400).json({
+          success: false,
+          message: 'La nueva contraseña debe tener al menos 8 caracteres'
+        });
+      }
+
+      const user = await UserModel.findPasswordById(req.user.id);
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: 'Usuario no encontrado'
+        });
+      }
+
+      const isCurrentPasswordValid = await UserModel.verifyPassword(currentPassword, user.password);
+      if (!isCurrentPasswordValid) {
+        return res.status(401).json({
+          success: false,
+          message: 'La contraseña actual es incorrecta'
+        });
+      }
+
+      const updatedUser = await UserModel.updatePassword(req.user.id, newPassword);
+      if (!updatedUser) {
+        return res.status(404).json({
+          success: false,
+          message: 'Usuario no encontrado'
+        });
+      }
+
+      res.json({
+        success: true,
+        message: 'Contraseña actualizada correctamente'
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = AuthController;
