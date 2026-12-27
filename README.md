@@ -88,7 +88,7 @@ PORT=3000
 
 4. **Ejecutar migraciones**
 
-Configura primero la conexión a la base de datos. Las migraciones crean las tablas de inventario y agregan `password` y `rol` a `funcionarios`, pero **no crean el esquema base de Recursos Humanos**. La base debe tener `funcionarios` y sus tablas/catálogos requeridos.
+Configura primero la conexión a PostgreSQL. Las migraciones crean las tablas base mínimas (`funcionarios`, `tipo_documento` y `estado_civil`), agregan `password` y `rol` si hacen falta, y crean las tablas de inventario. También preparan los registros de referencia que necesita el seed.
 
 ```bash
 npm run migrate
@@ -123,16 +123,16 @@ La interfaz web se abre en esa misma dirección. Inicia sesión con un usuario e
 `vercel.json` selecciona Express y Vercel ejecuta la aplicación exportada desde `src/index.js`; no se requiere un comando de build.
 
 1. Importa el repositorio en Vercel con el directorio raíz del proyecto.
-2. Configura las variables de entorno en Vercel para los entornos que usarás:
-   - `DATABASE_URL`: URL de una base PostgreSQL administrada y accesible desde Vercel.
+2. Conecta una base PostgreSQL al proyecto. La aplicación acepta `DATABASE_URL`, `POSTGRES_URL`, `DATABASE_URL_POOLED` o `PRISMA_DATABASE_URL`.
+3. Configura las variables de entorno en Vercel para los entornos que usarás:
    - `JWT_SECRET`: secreto aleatorio privado de al menos 32 caracteres.
    - `JWT_EXPIRES_IN`: opcional; por defecto `24h`.
    - `DB_SSL=true`: solo si el proveedor requiere TLS y su certificado es válido.
    - `DB_POOL_MAX=1`: límite recomendado para la conexión de cada instancia serverless.
-3. Antes de probar login y endpoints que consultan datos, ejecuta `npm run migrate` y, si necesitas las cuentas/datos iniciales, el seed contra **esa misma base de datos**. En Vercel, configura `SEED_ADMIN_PASSWORD` y `SEED_DOCENTE_PASSWORD` con contraseñas fuertes antes de ejecutar el seed; no uses las contraseñas locales de ejemplo.
-4. Despliega. La ruta `/` muestra el inicio de sesión de la interfaz; las rutas de la API permanecen bajo `/api/...`.
+4. Antes de probar login y endpoints que consultan datos, ejecuta `npm run migrate` y el seed contra **esa misma base de datos**. Define `SEED_ADMIN_PASSWORD` y `SEED_DOCENTE_PASSWORD` con los valores que quieras asignar a las cuentas.
+5. Despliega. La ruta `/` muestra el inicio de sesión de la interfaz; las rutas de la API permanecen bajo `/api/...`.
 
-Las migraciones no se ejecutan automáticamente durante las solicitudes serverless. No despliegues hasta que el esquema base y los datos requeridos estén creados.
+Las migraciones no se ejecutan automáticamente durante las solicitudes serverless. Ejecútalas contra la base conectada al proyecto antes de probar el login y el seed.
 
 ## 📚 Endpoints de la API
 
@@ -441,7 +441,7 @@ Después de ejecutar el seed con contraseñas establecidas en el entorno:
 
 1. **JWT_SECRET**: Configurar un secreto aleatorio, privado y distinto por entorno
 2. **HTTPS en producción**: Usar siempre HTTPS para proteger los tokens
-3. **Base de datos existente**: El proyecto requiere el esquema base de Recursos Humanos; las migraciones incluidas no crean las tablas base ni sus catálogos
+3. **Base de datos**: Las migraciones crean las tablas mínimas requeridas por la aplicación
 4. **Migraciones no destructivas**: Las migraciones solo agregan columnas si no existen
 
 ## 🐛 Solución de Problemas

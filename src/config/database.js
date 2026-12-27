@@ -7,8 +7,13 @@ const poolConfig = {
   connectionTimeoutMillis: 10000,
 };
 
-if (process.env.DATABASE_URL) {
-  poolConfig.connectionString = process.env.DATABASE_URL;
+const connectionString = process.env.DATABASE_URL
+  || process.env.POSTGRES_URL
+  || process.env.DATABASE_URL_POOLED
+  || process.env.PRISMA_DATABASE_URL;
+
+if (connectionString) {
+  poolConfig.connectionString = connectionString;
 } else {
   poolConfig.host = process.env.DB_HOST;
   poolConfig.port = Number(process.env.DB_PORT || 5432);
