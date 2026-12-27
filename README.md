@@ -1,473 +1,312 @@
-# API de Recursos Humanos - Autenticación y Autorización con JWT
+# Sistema de Recursos Humanos e Inventario
 
-API REST desarrollada con Node.js, Express y PostgreSQL que implementa autenticación JWT y autorización basada en roles para el sistema de gestión de recursos humanos.
+Aplicación web para administrar usuarios, roles y equipos institucionales. Incluye una interfaz web, una API REST con autenticación JWT y una base de datos PostgreSQL. Puede ejecutarse en local o desplegarse en Vercel.
 
-## 📋 Características
+## Contenido
 
-- ✅ Autenticación de usuarios con JWT (JSON Web Token)
-- ✅ Autorización basada en roles (Administrador y Docente)
-- ✅ Contraseñas encriptadas con bcrypt
-- ✅ Cambio de contraseña desde la interfaz, validando la contraseña actual
-- ✅ CRUD completo de usuarios, inventarios, estados, marcas y tipos de equipos
-- ✅ Validación de permisos por endpoint
-- ✅ Manejo centralizado de errores
-- ✅ Conexión a PostgreSQL
-- ✅ Interfaz web para consultar y administrar el inventario
+- [Funciones y roles](#funciones-y-roles)
+- [Tecnologías](#tecnologías)
+- [Credenciales de prueba](#credenciales-de-prueba)
+- [Cómo funciona la aplicación](#cómo-funciona-la-aplicación)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Instalación y ejecución local](#instalación-y-ejecución-local)
+- [Base de datos y datos iniciales](#base-de-datos-y-datos-iniciales)
+- [Despliegue en Vercel](#despliegue-en-vercel)
+- [API REST](#api-rest)
+- [Seguridad y solución de problemas](#seguridad-y-solución-de-problemas)
 
-## 🔐 Roles y Permisos
+## Funciones y roles
 
 ### Administrador
-- ✅ Crear, listar, editar y eliminar usuarios
-- ✅ Crear, listar, editar y eliminar inventarios
-- ✅ Crear, listar, editar y eliminar estados de equipos
-- ✅ Crear, listar, editar y eliminar marcas
-- ✅ Crear, listar, editar y eliminar tipos de equipos
+
+- Crear, consultar, modificar y eliminar usuarios.
+- Crear, consultar, modificar y eliminar equipos del inventario.
+- Administrar estados, marcas y tipos de equipos.
+- Cambiar su propia contraseña.
 
 ### Docente
-- ✅ Listar inventarios (solo lectura)
-- ❌ No tiene acceso a crear, editar o eliminar ningún recurso
 
-## 🛠️ Tecnologías Utilizadas
+- Consultar equipos e inventario.
+- Cambiar su propia contraseña.
+- No puede administrar usuarios, catálogos ni modificar el inventario.
 
-- **Node.js** - Entorno de ejecución
-- **Express** - Framework web
-- **PostgreSQL** - Base de datos
-- **JWT** - Autenticación basada en tokens
-- **bcryptjs** - Encriptación de contraseñas
-- **pg** - Cliente de PostgreSQL
+## Tecnologías
 
-## 📦 Instalación
+| Tecnología | Uso |
+| --- | --- |
+| Node.js 20 o superior | Entorno de ejecución del servidor |
+| Express 4 | Servidor web, API REST y publicación de los archivos de la interfaz |
+| PostgreSQL 12 o superior | Persistencia de usuarios, inventarios y catálogos |
+| `pg` | Conexión desde Node.js a PostgreSQL |
+| HTML5 | Estructura de la interfaz web |
+| CSS3 | Estilos y adaptación de la interfaz a distintos tamaños de pantalla |
+| JavaScript del navegador | Inicio de sesión, navegación y operaciones de la interfaz |
+| JSON Web Token (`jsonwebtoken`) | Creación y validación de sesiones autenticadas |
+| `bcryptjs` | Hash y verificación de contraseñas |
+| `dotenv` | Lectura de variables de entorno desde `.env` en desarrollo local |
+| `cors` | Configuración de solicitudes de origen cruzado |
+| `nodemon` | Reinicio automático del servidor durante el desarrollo |
+| Vercel | Despliegue del servidor Express y la interfaz web |
 
-### Prerrequisitos
+La interfaz está implementada con HTML, CSS y JavaScript nativo; no requiere React, Angular ni otro framework de frontend.
 
-- Node.js (v20 o superior)
-- PostgreSQL (v12 o superior)
-- npm o yarn
+## Credenciales de prueba
 
-### Pasos de instalación
+Después de ejecutar las migraciones y el seed, las cuentas de prueba son:
 
-1. **Clonar el repositorio**
-```bash
-git clone <URL_DEL_REPOSITORIO>
-cd Recursos_humanos_3
+| Rol | Correo | Contraseña |
+| --- | --- | --- |
+| Administrador | `admin@recursoshumanos.com` | `ADMIN` |
+| Docente | `docente@recursoshumanos.com` | `DOCENTE` |
+
+Estas son credenciales de demostración. **No las uses en producción.** Antes de ejecutar el seed en un entorno real, configura contraseñas fuertes y distintas mediante `SEED_ADMIN_PASSWORD` y `SEED_DOCENTE_PASSWORD`. Cada ejecución del seed vuelve a asignar a esas cuentas las contraseñas definidas en esas variables.
+
+## Cómo funciona la aplicación
+
+1. El navegador carga la interfaz estática desde `public/`.
+2. Al enviar el formulario de ingreso, la interfaz envía el correo y la contraseña a `POST /api/auth/login`.
+3. La API busca el correo en `funcionarios` y verifica la contraseña con bcrypt.
+4. Si las credenciales son correctas, la API firma un JWT. La interfaz mantiene el token en `sessionStorage` y lo envía en las siguientes solicitudes como `Authorization: Bearer <token>`.
+5. El middleware valida el JWT y el rol antes de permitir el acceso a cada ruta.
+6. Los modelos ejecutan consultas parametrizadas contra PostgreSQL. Los controladores procesan la solicitud y devuelven respuestas JSON.
+
+En resumen, la organización principal es:
+
+```text
+Navegador (public/)
+        │ HTTP / JSON
+        ▼
+Express (src/index.js)
+        │
+        ├── Rutas → middleware JWT/roles → controladores
+        │                                      │
+        │                                      ▼
+        └────────────────────────────────── modelos → PostgreSQL
 ```
 
-2. **Instalar dependencias**
+## Estructura del proyecto
+
+```text
+Recursos_humanos_3/
+├── public/
+│   ├── index.html                   # Pantalla de ingreso y estructura de la aplicación
+│   ├── styles.css                   # Estilos de la interfaz
+│   └── app.js                       # Sesión, navegación y llamadas a la API
+├── src/
+│   ├── config/
+│   │   ├── database.js              # Pool y configuración de PostgreSQL
+│   │   └── jwt.js                   # Secreto y duración del JWT
+│   ├── controllers/                 # Reglas de cada operación HTTP
+│   ├── database/
+│   │   ├── migrations/              # Creación y actualización del esquema
+│   │   │   ├── 000_create_base_tables.js
+│   │   │   ├── 001_create_users_table.js
+│   │   │   ├── 002_create_inventarios_tables.js
+│   │   │   └── runMigrations.js
+│   │   └── seeds/
+│   │       └── seedData.js          # Usuarios y datos de demostración
+│   ├── middlewares/
+│   │   ├── authMiddleware.js        # Validación del JWT y permisos por rol
+│   │   └── errorHandler.js          # Respuestas centralizadas para errores
+│   ├── models/                      # Consultas a PostgreSQL
+│   ├── routes/                      # Endpoints de la API REST
+│   └── index.js                     # Configuración e inicio de Express
+├── .env.example                     # Plantilla de configuración local
+├── .gitignore                       # Excluye .env, dependencias y archivos locales
+├── install.bat                      # Ayudante de instalación para Windows
+├── package.json                     # Dependencias y comandos npm
+├── vercel.json                      # Configuración de despliegue en Vercel
+└── README.md
+```
+
+## Instalación y ejecución local
+
+### Requisitos previos
+
+- Node.js 20 o superior y npm.
+- PostgreSQL 12 o superior, o una base PostgreSQL alojada accesible desde el equipo.
+- Acceso a la base de datos y permiso para crear tablas e índices.
+
+### 1. Obtener el código e instalar dependencias
+
 ```bash
+git clone https://github.com/elber-DEVELOP/Recursos_humanos_3.git
+cd Recursos_humanos_3
 npm install
 ```
 
-3. **Configurar variables de entorno**
+En Windows PowerShell, si la política de ejecución bloquea `npm.ps1`, usa `npm.cmd` en lugar de `npm` (por ejemplo, `npm.cmd install`).
 
-Copiar el archivo `.env.example` a `.env` y configurar las variables:
+### 2. Crear y configurar `.env`
 
-```bash
-copy .env.example .env
+Copia la plantilla:
+
+```powershell
+Copy-Item .env.example .env
 ```
 
-Editar `.env`. Para PostgreSQL local puedes usar `DB_*`; para un proveedor administrado, configura `DATABASE_URL` (si existe, tiene prioridad sobre `DB_*`):
+En macOS/Linux puedes usar `cp .env.example .env`. Abre `.env` y configura la conexión a la base:
 
-```env
+```dotenv
+# Puedes usar DATABASE_URL o una variable suministrada por el proveedor.
 DATABASE_URL=
+POSTGRES_URL=
+DATABASE_URL_POOLED=
+PRISMA_DATABASE_URL=
+
+# Alternativa para PostgreSQL local si no configuras una URL.
 DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=Recursos_humanos
 DB_USER=postgres
-DB_PASSWORD=tu_password
+DB_PASSWORD=CAMBIA_ESTA_CLAVE
 DB_SSL=false
+DB_POOL_MAX=1
 
-JWT_SECRET=una_clave_aleatoria_secreta_de_al_menos_32_caracteres
+# Obligatorio: crea un valor aleatorio privado, distinto por entorno.
+JWT_SECRET=REEMPLAZA_POR_UN_SECRETO_ALEATORIO_DE_32_CARACTERES_O_MAS
 JWT_EXPIRES_IN=24h
 
-# Solo para pruebas locales; reemplazar por secretos fuertes en produccion
+# Solo para pruebas locales. En producción, reemplaza ambos valores.
 SEED_ADMIN_PASSWORD=ADMIN
 SEED_DOCENTE_PASSWORD=DOCENTE
 
 PORT=3000
 ```
 
-4. **Ejecutar migraciones**
+La aplicación busca la URL de PostgreSQL en este orden: `DATABASE_URL`, `POSTGRES_URL`, `DATABASE_URL_POOLED` y `PRISMA_DATABASE_URL`. Si ninguna tiene un valor, utiliza las variables `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` y `DB_PASSWORD`.
 
-Configura primero la conexión a PostgreSQL. Las migraciones crean las tablas base mínimas (`funcionarios`, `tipo_documento` y `estado_civil`), agregan `password` y `rol` si hacen falta, y crean las tablas de inventario. También preparan los registros de referencia que necesita el seed.
+Genera un secreto JWT aleatorio; no uses el texto de ejemplo:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+Copia el resultado en `JWT_SECRET`. No publiques ni compartas el archivo `.env`: está excluido de Git.
+
+### 3. Crear las tablas
+
+Con la conexión configurada, ejecuta las migraciones:
 
 ```bash
 npm run migrate
 ```
 
-5. **Poblar la base de datos (opcional)**
+Las migraciones son idempotentes y crean las tablas base que requiere la aplicación (`tipo_documento`, `estado_civil`, `funcionarios`), los campos de autenticación y las tablas de inventario y catálogos.
 
-Esto crea datos de ejemplo. Para pruebas locales, usa `ADMIN` para el administrador y `DOCENTE` para el docente, tal como aparece en `.env.example`. **No uses esas contraseñas en Vercel ni en producción**: configura valores fuertes y únicos en las variables de entorno. Cada ejecución del seed vuelve a establecer las contraseñas de esas cuentas según `SEED_ADMIN_PASSWORD` y `SEED_DOCENTE_PASSWORD`; ejecuta el seed solo cuando quieras aplicar esos valores. Requiere que existan las tablas y registros de referencia que usa `funcionarios`.
+### 4. Crear las cuentas de prueba y datos de ejemplo
 
 ```bash
 node src/database/seeds/seedData.js
 ```
 
-6. **Iniciar el servidor**
+El seed crea o actualiza las dos cuentas de prueba, además de estados, marcas, tipos de equipo y algunos inventarios. Las contraseñas se toman de `SEED_ADMIN_PASSWORD` y `SEED_DOCENTE_PASSWORD`.
+
+### 5. Iniciar la aplicación
 
 ```bash
 npm start
 ```
 
-Para desarrollo con hot reload:
+Abre **http://localhost:3000/** en el navegador e inicia sesión con una de las [credenciales de prueba](#credenciales-de-prueba).
+
+Para desarrollo con reinicio automático:
 
 ```bash
 npm run dev
 ```
 
-El servidor estará disponible en: `http://localhost:3000`
+En Windows PowerShell puedes usar `npm.cmd run migrate`, `npm.cmd start` y `npm.cmd run dev`.
 
-La interfaz web se abre en esa misma dirección. Inicia sesión con un usuario existente en la base de datos. Desde **Cambiar contraseña**, cada usuario puede actualizar su propia contraseña. Los administradores pueden gestionar usuarios, equipos y catálogos; los docentes tienen acceso de solo lectura al inventario.
+## Base de datos y datos iniciales
 
-### Despliegue en Vercel
+Las migraciones se ejecutan en este orden:
 
-`vercel.json` selecciona Express y Vercel ejecuta la aplicación exportada desde `src/index.js`; no se requiere un comando de build.
+1. `000_create_base_tables.js`: crea las tablas de Recursos Humanos y los registros de referencia mínimos.
+2. `001_create_users_table.js`: asegura las columnas `password` y `rol` e índices de búsqueda para el ingreso.
+3. `002_create_inventarios_tables.js`: crea inventarios, estados, marcas y tipos de equipo.
 
-1. Importa el repositorio en Vercel con el directorio raíz del proyecto.
-2. Conecta una base PostgreSQL al proyecto. La aplicación acepta `DATABASE_URL`, `POSTGRES_URL`, `DATABASE_URL_POOLED` o `PRISMA_DATABASE_URL`.
-3. Configura las variables de entorno en Vercel para los entornos que usarás:
-   - `JWT_SECRET`: secreto aleatorio privado de al menos 32 caracteres.
-   - `JWT_EXPIRES_IN`: opcional; por defecto `24h`.
-   - `DB_SSL=true`: solo si el proveedor requiere TLS y su certificado es válido.
-   - `DB_POOL_MAX=1`: límite recomendado para la conexión de cada instancia serverless.
-4. Antes de probar login y endpoints que consultan datos, ejecuta `npm run migrate` y el seed contra **esa misma base de datos**. Define `SEED_ADMIN_PASSWORD` y `SEED_DOCENTE_PASSWORD` con los valores que quieras asignar a las cuentas.
-5. Despliega. La ruta `/` muestra el inicio de sesión de la interfaz; las rutas de la API permanecen bajo `/api/...`.
+El seed no es una migración: se ejecuta por separado cuando se quieren crear o restablecer las cuentas y cargar datos de demostración. Ejecutarlo de nuevo vuelve a establecer las contraseñas configuradas en `SEED_ADMIN_PASSWORD` y `SEED_DOCENTE_PASSWORD`.
 
-Las migraciones no se ejecutan automáticamente durante las solicitudes serverless. Ejecútalas contra la base conectada al proyecto antes de probar el login y el seed.
+## Despliegue en Vercel
 
-## 📚 Endpoints de la API
+Vercel puede desplegar el repositorio automáticamente, pero el despliegue del código **no** crea las tablas ni ejecuta el seed por sí solo.
 
-### 🔓 Autenticación (Público)
+1. Importa `elber-DEVELOP/Recursos_humanos_3` en Vercel.
+2. Conecta una base PostgreSQL compatible y habilita sus variables de conexión para el proyecto. El servidor admite `DATABASE_URL`, `POSTGRES_URL`, `DATABASE_URL_POOLED` y `PRISMA_DATABASE_URL`.
+3. Configura en Vercel `JWT_SECRET` con un valor aleatorio privado de 32 caracteres o más. Opcionalmente configura `JWT_EXPIRES_IN` (por defecto `24h`) y `DB_POOL_MAX` (recomendado: `1` en funciones serverless).
+4. Ejecuta `npm run migrate` y luego `node src/database/seeds/seedData.js` contra **la misma base PostgreSQL que usa el despliegue**. Para hacerlo desde el equipo local, configura en el `.env` local la URL de esa base y las variables `SEED_ADMIN_PASSWORD` y `SEED_DOCENTE_PASSWORD`.
+5. Despliega o espera a que Vercel publique el commit más reciente.
 
-#### POST `/api/auth/login`
-Autenticar usuario y obtener token JWT
+Las variables del `.env` local no se copian automáticamente a Vercel. Configura las variables de producción en el panel de Vercel. Nunca subas una URL de base de datos, contraseña ni `JWT_SECRET` al repositorio.
 
-**Body:**
-```json
-{
-  "email": "admin@recursoshumanos.com",
-  "password": "TU_CONTRASENA_CONFIGURADA"
-}
-```
+## API REST
 
-**Respuesta exitosa:**
-```json
-{
-  "success": true,
-  "message": "Autenticación exitosa",
-  "data": {
-    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-    "user": {
-      "id": 1,
-      "email": "admin@recursoshumanos.com",
-      "nombres": "Admin",
-      "apellidos": "Sistema",
-      "rol": "administrador"
-    }
-  }
-}
-```
+Todas las respuestas usan JSON. Las rutas protegidas requieren el encabezado:
 
-#### GET `/api/auth/profile`
-Obtener perfil del usuario autenticado
-
-**Headers:**
-```
+```http
 Authorization: Bearer <token>
 ```
 
-#### PUT `/api/auth/password`
-Cambiar la contraseña de la cuenta autenticada. Requiere la contraseña actual y una nueva contraseña de al menos 8 caracteres.
+| Método | Ruta | Acceso | Función |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/login` | Público | Inicia sesión y devuelve el JWT |
+| `GET` | `/api/auth/profile` | Usuario autenticado | Consulta el perfil actual |
+| `PUT` | `/api/auth/password` | Usuario autenticado | Cambia la contraseña propia |
+| `GET`, `POST` | `/api/users` | Administrador | Lista o crea usuarios |
+| `GET`, `PUT`, `DELETE` | `/api/users/:id` | Administrador | Consulta, modifica o elimina un usuario |
+| `GET` | `/api/inventarios` | Administrador y docente | Lista inventario |
+| `GET` | `/api/inventarios/:id` | Administrador y docente | Consulta un equipo |
+| `POST`, `PUT`, `DELETE` | `/api/inventarios` y `/api/inventarios/:id` | Administrador | Crea, modifica o elimina equipos |
+| `GET`, `POST`, `PUT`, `DELETE` | `/api/estados-equipos` y `/api/estados-equipos/:id` | Administrador | Administra estados |
+| `GET`, `POST`, `PUT`, `DELETE` | `/api/marcas` y `/api/marcas/:id` | Administrador | Administra marcas |
+| `GET`, `POST`, `PUT`, `DELETE` | `/api/tipos-equipos` y `/api/tipos-equipos/:id` | Administrador | Administra tipos de equipo |
 
-**Headers:** `Authorization: Bearer <token>`
+Ejemplo de ingreso:
 
-**Body:**
 ```json
 {
-  "currentPassword": "contrasena_actual",
-  "newPassword": "nueva_contrasena_segura"
+  "email": "admin@recursoshumanos.com",
+  "password": "ADMIN"
 }
 ```
 
----
+Ejemplo de creación de usuario administrador:
 
-### 👥 Usuarios (Solo Administrador)
-
-Todos los endpoints requieren: `Authorization: Bearer <token>` y rol de **administrador**
-
-#### POST `/api/users`
-Crear nuevo usuario
-
-**Body:**
 ```json
 {
-  "tipo_identificacion": "CC",
-  "numero_identificacion": "1234567890",
-  "nombres": "Juan",
-  "apellidos": "Pérez",
-  "email": "juan.perez@example.com",
-  "password": "password123",
+  "tipo_documento_id": 1,
+  "numero_documento": "1234567890",
+  "nombres": "Ana",
+  "apellidos": "Ejemplo",
+  "estado_civil_id": 1,
+  "sexo": "F",
+  "direccion": "Dirección de ejemplo",
+  "telefono": "3000000000",
+  "email": "ana@example.com",
+  "fecha_nacimiento": "1995-01-15",
+  "password": "CAMBIAR_POR_UNA_CLAVE_SEGURA",
   "rol": "docente"
 }
 ```
 
-#### GET `/api/users`
-Listar todos los usuarios
+Los valores de `tipo_documento_id` y `estado_civil_id` deben corresponder a registros existentes en sus tablas.
 
-#### GET `/api/users/:id`
-Obtener usuario por ID
+## Seguridad y solución de problemas
 
-#### PUT `/api/users/:id`
-Actualizar usuario
+- Las contraseñas se almacenan como hashes bcrypt, no como texto plano.
+- El acceso a las rutas protegidas depende de un JWT firmado con `JWT_SECRET`.
+- Los tokens duran 24 horas por defecto; se puede cambiar con `JWT_EXPIRES_IN`.
+- Usa HTTPS y secretos distintos en cada entorno. No uses `ADMIN` ni `DOCENTE` en producción.
+- Si Vercel muestra la interfaz pero el ingreso falla, revisa que `JWT_SECRET` y la URL de PostgreSQL estén configurados en Vercel, que el seed se haya ejecutado contra esa base y que el proyecto se haya redeplegado.
+- Si el servidor local no recoge cambios de `.env`, detenlo y vuelve a iniciarlo con `npm start`.
+- Si aparece `ECONNREFUSED`, confirma que PostgreSQL esté accesible y que la URL o los datos de conexión sean correctos.
+- Si aparece `relation "funcionarios" does not exist`, ejecuta `npm run migrate` contra la base correcta.
+- Si las credenciales no coinciden, verifica `SEED_ADMIN_PASSWORD` y `SEED_DOCENTE_PASSWORD` y vuelve a ejecutar el seed contra esa misma base.
+- Si aparece `Token inválido`, confirma que `JWT_SECRET` sea el mismo durante el inicio de sesión y las solicitudes protegidas.
 
-#### DELETE `/api/users/:id`
-Eliminar usuario
+## Licencia y autoría
 
----
+Licencia: ISC.
 
-### 📦 Inventarios
-
-Todos los endpoints requieren: `Authorization: Bearer <token>`
-
-#### GET `/api/inventarios`
-Listar inventarios (Administrador y Docente)
-
-#### GET `/api/inventarios/:id`
-Obtener inventario por ID (Administrador y Docente)
-
-#### POST `/api/inventarios` (Solo Administrador)
-Crear nuevo inventario
-
-**Body:**
-```json
-{
-  "codigo": "EQ-001",
-  "nombre": "Laptop HP",
-  "descripcion": "Laptop para desarrollo",
-  "estado_id": 1,
-  "marca_id": 1,
-  "tipo_equipo_id": 1,
-  "fecha_adquisicion": "2024-01-15"
-}
-```
-
-#### PUT `/api/inventarios/:id` (Solo Administrador)
-Actualizar inventario
-
-#### DELETE `/api/inventarios/:id` (Solo Administrador)
-Eliminar inventario
-
----
-
-### 🔧 Estados de Equipos (Solo Administrador)
-
-Todos los endpoints requieren: `Authorization: Bearer <token>` y rol de **administrador**
-
-#### POST `/api/estados-equipos`
-Crear estado
-
-#### GET `/api/estados-equipos`
-Listar estados
-
-#### GET `/api/estados-equipos/:id`
-Obtener estado por ID
-
-#### PUT `/api/estados-equipos/:id`
-Actualizar estado
-
-#### DELETE `/api/estados-equipos/:id`
-Eliminar estado
-
----
-
-### 🏷️ Marcas (Solo Administrador)
-
-Todos los endpoints requieren: `Authorization: Bearer <token>` y rol de **administrador**
-
-#### POST `/api/marcas`
-Crear marca
-
-**Body:**
-```json
-{
-  "nombre": "HP",
-  "descripcion": "Hewlett-Packard"
-}
-```
-
-#### GET `/api/marcas`
-Listar marcas
-
-#### GET `/api/marcas/:id`
-Obtener marca por ID
-
-#### PUT `/api/marcas/:id`
-Actualizar marca
-
-#### DELETE `/api/marcas/:id`
-Eliminar marca
-
----
-
-### 📋 Tipos de Equipos (Solo Administrador)
-
-Todos los endpoints requieren: `Authorization: Bearer <token>` y rol de **administrador**
-
-#### POST `/api/tipos-equipos`
-Crear tipo de equipo
-
-**Body:**
-```json
-{
-  "nombre": "Laptop",
-  "descripcion": "Computadora portátil"
-}
-```
-
-#### GET `/api/tipos-equipos`
-Listar tipos de equipos
-
-#### GET `/api/tipos-equipos/:id`
-Obtener tipo de equipo por ID
-
-#### PUT `/api/tipos-equipos/:id`
-Actualizar tipo de equipo
-
-#### DELETE `/api/tipos-equipos/:id`
-Eliminar tipo de equipo
-
----
-
-## 🧪 Pruebas con cURL
-
-### 1. Login como administrador
-```bash
-curl -X POST http://localhost:3000/api/auth/login ^
-  -H "Content-Type: application/json" ^
-  -d "{\"email\":\"admin@recursoshumanos.com\",\"password\":\"TU_CONTRASENA_CONFIGURADA\"}"
-```
-
-### 2. Listar inventarios (con token)
-```bash
-curl -X GET http://localhost:3000/api/inventarios ^
-  -H "Authorization: Bearer TU_TOKEN_AQUI"
-```
-
-### 3. Crear marca (solo administrador)
-```bash
-curl -X POST http://localhost:3000/api/marcas ^
-  -H "Content-Type: application/json" ^
-  -H "Authorization: Bearer TU_TOKEN_AQUI" ^
-  -d "{\"nombre\":\"Samsung\",\"descripcion\":\"Samsung Electronics\"}"
-```
-
-### 4. Login como docente
-```bash
-curl -X POST http://localhost:3000/api/auth/login ^
-  -H "Content-Type: application/json" ^
-  -d "{\"email\":\"docente@recursoshumanos.com\",\"password\":\"TU_CONTRASENA_CONFIGURADA\"}"
-```
-
-## 📁 Estructura del Proyecto
-
-```
-Recursos_humanos_3/
-├── public/
-│   ├── index.html              # Interfaz web
-│   ├── styles.css              # Estilos adaptables
-│   └── app.js                  # Login y operaciones de la interfaz
-├── src/
-│   ├── config/
-│   │   ├── database.js          # Configuración de PostgreSQL
-│   │   └── jwt.js               # Configuración de JWT
-│   ├── controllers/
-│   │   ├── authController.js    # Controlador de autenticación
-│   │   ├── userController.js    # Controlador de usuarios
-│   │   ├── inventarioController.js
-│   │   ├── estadoEquipoController.js
-│   │   ├── marcaController.js
-│   │   └── tipoEquipoController.js
-│   ├── database/
-│   │   ├── migrations/          # Scripts de migración
-│   │   │   ├── 001_create_users_table.js
-│   │   │   ├── 002_create_inventarios_tables.js
-│   │   │   └── runMigrations.js
-│   │   └── seeds/              # Datos iniciales
-│   │       └── seedData.js
-│   ├── middlewares/
-│   │   ├── authMiddleware.js   # Verificación de JWT y roles
-│   │   └── errorHandler.js     # Manejo de errores
-│   ├── models/
-│   │   ├── userModel.js
-│   │   ├── inventarioModel.js
-│   │   ├── estadoEquipoModel.js
-│   │   ├── marcaModel.js
-│   │   └── tipoEquipoModel.js
-│   ├── routes/
-│   │   ├── authRoutes.js
-│   │   ├── userRoutes.js
-│   │   ├── inventarioRoutes.js
-│   │   ├── estadoEquipoRoutes.js
-│   │   ├── marcaRoutes.js
-│   │   └── tipoEquipoRoutes.js
-│   └── index.js                # Archivo principal
-├── .env                        # Variables de entorno
-├── .env.example               # Ejemplo de variables
-├── .gitignore
-├── package.json
-└── README.md
-```
-
-## 🔒 Seguridad
-
-- Las contraseñas se encriptan con bcrypt (10 rounds)
-- Los tokens JWT expiran en 24 horas (configurable)
-- Validación de roles en cada endpoint protegido
-- Headers de autorización obligatorios para rutas protegidas
-- Manejo seguro de errores sin exponer información sensible
-
-## 👨‍💻 Usuarios de Prueba
-
-Después de ejecutar el seed con contraseñas establecidas en el entorno:
-
-**Administrador:**
-- Email: `admin@recursoshumanos.com`
-- Password: valor configurado en `SEED_ADMIN_PASSWORD`
-
-**Docente:**
-- Email: `docente@recursoshumanos.com`
-- Password: valor configurado en `SEED_DOCENTE_PASSWORD`
-
-## 📝 Notas Importantes
-
-1. **JWT_SECRET**: Configurar un secreto aleatorio, privado y distinto por entorno
-2. **HTTPS en producción**: Usar siempre HTTPS para proteger los tokens
-3. **Base de datos**: Las migraciones crean las tablas mínimas requeridas por la aplicación
-4. **Migraciones no destructivas**: Las migraciones solo agregan columnas si no existen
-
-## 🐛 Solución de Problemas
-
-### Error de conexión a la base de datos
-- Verificar que PostgreSQL esté ejecutándose
-- Verificar credenciales en el archivo `.env`
-- Verificar que la base de datos `Recursos_humanos` exista
-
-### Error "Token inválido"
-- Verificar que el token esté en el formato: `Bearer <token>`
-- Verificar que el token no haya expirado
-- Verificar que JWT_SECRET sea el mismo usado para generar el token
-
-### Error "Acceso denegado"
-- Verificar que el usuario tenga el rol adecuado
-- Verificar que el token sea válido y esté en el header
-
-## 📄 Licencia
-
-ISC
-
-## 👥 Autor
-
-Desarrollado para el curso de Desarrollo de Software Seguro - PREICA
-
----
-
-**¡Importante!** Recuerda cambiar las credenciales y secretos antes de desplegar en producción.
+Proyecto desarrollado para el curso de Desarrollo de Software Seguro - PREICA.
